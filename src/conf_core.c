@@ -1,0 +1,37 @@
+/* Every analysis and device model of Spice3f5 is enabled. */
+#define AN_op
+#define AN_dc
+#define AN_tf
+#define AN_ac
+#define AN_tran
+#define AN_pz
+#define AN_disto
+#define AN_noise
+#define AN_sense
+#define DEV_asrc
+#define DEV_bjt
+#define DEV_bsim1
+#define DEV_bsim2
+#define DEV_cap
+#define DEV_cccs
+#define DEV_ccvs
+#define DEV_csw
+#define DEV_dio
+#define DEV_ind
+#define DEV_isrc
+#define DEV_jfet
+#define DEV_ltra
+#define DEV_mes
+#define DEV_mos1
+#define DEV_mos2
+#define DEV_mos3
+#define DEV_mos6
+#define DEV_res
+#define DEV_sw
+#define DEV_tra
+#define DEV_urc
+#define DEV_vccs
+#define DEV_vcvs
+#define DEV_vsrc
+char Spice_Version[] = "3f5";
+#include "config.c"
