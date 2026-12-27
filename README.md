@@ -12,8 +12,8 @@ It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0
 ## Quick start
 
 1. Back up your calculator and install PythonExtra+.
-2. Download the zip from the [latest release](../../releases/latest). You can also [build it](#building).
-3. Copy `spice.mpy`, `spice_lab.py` and `spiceplot.py` to the calculator by USB, and open `spice_lab.py` in PythonExtra+.
+2. Download `spice.mpy` and `examples.zip` from the [latest release](../../releases/latest). You can also [build it](#building).
+3. Unzip the examples. Copy `spice.mpy`, `spice_lab.py` and `spiceplot.py` to the calculator by USB, and open `spice_lab.py` in PythonExtra+.
 
 If there's a `spice.py` on the calculator, delete it: Python would load it instead.
 
@@ -67,7 +67,7 @@ With [Docker](https://docs.docker.com/get-started/get-docker/) installed, on Lin
 
 This makes `spice.mpy`. If you have the [fxSDK](https://git.planet-casio.com/Lephenixnoir/fxsdk) and the Python packages `pyelftools` and `ar`, run `make` instead. The first build downloads PythonExtra+ for its headers and tools.
 
-GitHub also builds the module after every push to `main` and every pull request. The files are at the bottom of the run's page, in the **Actions** tab. When you publish a release, a zip with the module and the examples is attached to it.
+GitHub also builds the module after every push to `main` and every pull request. `spice.mpy` and `examples.zip` are at the bottom of the run's page, in the **Actions** tab. When you publish a release, they're attached to it.
 
 ## Files
 
