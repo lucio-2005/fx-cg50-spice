@@ -27,17 +27,20 @@ near(times[1], 1e-3 * math.log(3), 5e-3 * period)
 for a, b in zip(times[1:], times[3:]):
     near(b - a, period, 5e-3 * period)
 
-# A clock from the returned times, and a value that is None at first
+# A clock from the returned times, and a value that is None at first. It's also
+# called when v(q) crosses a threshold, so it counts periods and not calls.
 seen = []
 def clock(t, v):
     seen.append((t, v))
-    return {"vq": 0 if len(seen) & 1 else 5}, t + 1e-5
+    n = int(t / 1e-5 + 1e-6)
+    return {"vq": 5 if n & 1 else 0}, (n + 1) * 1e-5
 RC = "clock\nVq q 0 1.5\nR1 q a 1k\nC1 a 0 1n\n.tran 1u 100u\n"
 p, = spice.run(RC, None, clock, [("v(q)", 1, 2)])
 assert seen[0] == (0, (None,)), seen[0]
 near(p.at("v(q)", 1.5e-5), 5, 1e-6)
 near(p.at("v(q)", 2.5e-5), 0, 1e-6)
-near(max(t for t, v in seen), 9e-5, 1e-9)
+assert len(seen) == 20, len(seen)   # 10 edges, and a crossing for each one
+assert [v[0] for t, v in seen[1:]] == [0, 0, 1, 1] * 4 + [0, 0, 1], seen
 
 # Mistakes
 def fails(error, result, watch=None):

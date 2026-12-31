@@ -1,6 +1,6 @@
-# Tests sync on a computer, and makes two files: spice.mpy, and examples.zip with the examples, the tests and
-# the licences. They're kept with the run for 14 days. When a release is
-# published, they're also attached to it.
+# Tests sync on a computer, and makes two files: spice.mpy, and examples.zip
+# with the examples, the tests and the licences. They're kept with the run for
+# 14 days. When a release is published, they're also attached to it.
 name: Build
 
 on:
