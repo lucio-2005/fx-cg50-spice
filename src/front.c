@@ -12,13 +12,18 @@
 #include "misc.h"
 #include "const.h"
 #include "suffix.h"
-/* setjmp.S has our own, whatever size the C library's jmp_buf is */
-typedef int jmp_buf[9];
+/* setjmp.S has our own, whatever size the C library's jmp_buf is. The tests on
+   a computer use the C library's. */
+#ifndef JMP_SIZE
+#define JMP_SIZE 9
+#endif
+typedef int jmp_buf[JMP_SIZE];
 int setjmp(jmp_buf) __attribute__((returns_twice));
 void longjmp(jmp_buf, int) __attribute__((noreturn));
 #include <stdarg.h>
 #include "pool.h"
 #include "front.h"
+#include "sync.h"
 
 #define LOGSIZE 6000
 
@@ -735,6 +740,7 @@ int sp_simulate(const char *netlist)
     int r;
     pool_reset();
     core_reset();
+    sync_reset();
     plots = NULL;
     loglen = nsigs = nfour = poll_count = 0;
     logbuf[0] = 0;

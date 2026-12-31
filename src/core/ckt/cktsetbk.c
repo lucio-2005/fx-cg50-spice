@@ -39,7 +39,7 @@ CKTsetBreak(ckt,time)
                 *(ckt->CKTbreaks+i) = time;
                 return(OK);
             }
-            if(time-*(ckt->CKTbreaks+i-1) <= ckt->CKTminBreak) {
+            if(i > 0 && time-*(ckt->CKTbreaks+i-1) <= ckt->CKTminBreak) {
                 /* very close together, but after, so skip */
                 return(OK);
             }

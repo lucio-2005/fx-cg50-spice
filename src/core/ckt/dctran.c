@@ -212,6 +212,8 @@ nextTime:
     }
     if(ckt->CKTtime >= ckt->CKTinitTime) CKTdump(ckt,ckt->CKTtime,
             (((TRANan*)ckt->CKTcurJob)->TRANplot));
+    error = sync_accept(ckt);   /* see src/sync.c */
+    if(error) return(error);
     ckt->CKTstat->STAToldIter = ckt->CKTstat->STATnumIter;
     if(FABS(ckt->CKTtime - ckt->CKTfinalTime) < ckt->CKTminBreak) {
         /*printf(" done:  time is %g, final time is %g, and tol is %g\n",*/
@@ -378,7 +380,7 @@ resume:
                         - startsTime;
                 return(error);
             }
-            if(new>.9 * ckt->CKTdelta) {
+            if(!sync_cut(ckt,&new) && new>.9 * ckt->CKTdelta) {
                 if(ckt->CKTorder == 1) {
                     new = ckt->CKTdelta;
                     ckt->CKTorder = 2;

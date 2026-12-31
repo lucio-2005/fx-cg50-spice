@@ -33,7 +33,7 @@ O := $(BUILD)/src
 ARCHFLAGS := -m4-nofpu -mb
 CORE_O := $(patsubst src/%.c,$(O)/%.o,$(wildcard src/core/*/*.c src/core/*/*/*.c)) \
     $(O)/conf_core.o
-OTHER_O := $(addprefix $(O)/,front.o pool.o stubs.o setjmp.o fastfp.o \
+OTHER_O := $(addprefix $(O)/,front.o sync.o pool.o stubs.o setjmp.o fastfp.o \
     slow_addsub.o slow_mul.o slow_div.o)
 
 FLAGS := $(ARCHFLAGS) -Wa,--dsp -ffreestanding -fno-pic -fno-common -w \
@@ -51,7 +51,8 @@ $(O)/core/%.o: src/core/%.c src/shim.h Makefile
 	$(Q)$(MKDIR) -p $(dir $@)
 	$(Q)$(CROSS)gcc $(SPICE_FLAGS) $(OPT) -I$(dir $<) -c $< -o $@
 
-$(O)/conf_core.o $(O)/front.o: $(O)/%.o: src/%.c src/shim.h src/front.h Makefile
+$(O)/conf_core.o $(O)/front.o $(O)/sync.o: $(O)/%.o: src/%.c src/shim.h \
+    src/front.h src/sync.h Makefile
 	$(ECHO) "CC $<"
 	$(Q)$(MKDIR) -p $(dir $@)
 	$(Q)$(CROSS)gcc $(SPICE_FLAGS) $(OPT) -c $< -o $@

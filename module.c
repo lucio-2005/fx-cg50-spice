@@ -5,6 +5,7 @@
 #include <string.h>
 #include "src/front.h"
 #include "src/pool.h"
+#include "src/sync.h"
 
 void __printf_enable_fp(void);
 
@@ -15,7 +16,7 @@ static int ready;
 
 /* Number of the current run. Plots from earlier ones can't be used. */
 static int run_number;
-static mp_obj_t progress_fun;
+static mp_obj_t progress_fun, sync_fun;
 static int last_percent;
 static char const *last_what;
 
@@ -78,6 +79,74 @@ static int progress(double fraction, char const *what)
         mp_call_function_n_kw(progress_fun, 2, 0, args);
     }
     return 0;
+}
+
+/* Changes the sources named in a dictionary, {name: volts} or
+   {name: (volts, rise time)} */
+static void drive_sources(mp_obj_t obj)
+{
+    if(mp_obj_get_type(obj) != mp_obj_get_type(globals))
+        mp_raise_TypeError(MP_ERROR_TEXT("sync must return a dict first"));
+    mp_map_t *map = &((mp_obj_dict_t *)MP_OBJ_TO_PTR(obj))->map;
+    for(size_t i = 0; i < map->alloc; i++) {
+        if(!mp_map_slot_is_filled(map, i))
+            continue;
+        mp_obj_t value = map->table[i].value;
+        double rise = 0;
+        if(mp_obj_get_type(value) == &mp_type_tuple) {
+            size_t n;
+            mp_obj_t *items;
+            mp_obj_get_array(value, &n, &items);
+            if(n != 2)
+                mp_raise_ValueError(MP_ERROR_TEXT("use (volts, rise time)"));
+            rise = mp_obj_get_float(items[1]);
+            value = items[0];
+        }
+        char const *name = mp_obj_str_get_str(map->table[i].key);
+        if(sync_drive(name, mp_obj_get_float(value), rise))
+            mp_raise_type_arg(&mp_type_KeyError, map->table[i].key);
+    }
+}
+
+/* Calls sync(time, values), which returns (sources, next time or None). Like
+   progress(), it can raise an exception. */
+static double call_sync(double time, unsigned char const *values, int count)
+{
+    mp_obj_t items[SYNC_MAXWATCH];
+    for(int i = 0; i < count; i++)
+        items[i] = values[i] == 2 ? mp_const_none : mp_obj_new_int(values[i]);
+    mp_obj_t args[2] = { mp_obj_new_float(time),
+        mp_obj_new_tuple(count, items) };
+    mp_obj_t result = mp_call_function_n_kw(sync_fun, 2, 0, args);
+
+    size_t n;
+    mp_obj_t *results;
+    mp_obj_get_array(result, &n, &results);
+    if(n != 2)
+        mp_raise_ValueError(
+            MP_ERROR_TEXT("sync must return (sources, next time)"));
+    mp_obj_t next = results[1];
+    drive_sources(results[0]);
+    return next == mp_const_none ? -1 : mp_obj_get_float(next);
+}
+
+/* Prepares sync for a run. watch is a list of (signal, low, high). */
+static void set_sync(mp_obj_t watch)
+{
+    size_t n, count;
+    mp_obj_t *items, *fields;
+
+    sync_set(sync_fun == mp_const_none ? NULL : call_sync);
+    if(watch == mp_const_none)
+        return;
+    mp_obj_get_array(watch, &count, &items);
+    for(size_t i = 0; i < count; i++) {
+        mp_obj_get_array(items[i], &n, &fields);
+        if(n != 3 || sync_watch(mp_obj_str_get_str(fields[0]),
+                mp_obj_get_float(fields[1]), mp_obj_get_float(fields[2])))
+            mp_raise_ValueError(
+                MP_ERROR_TEXT("watch must have (signal, low, high)"));
+    }
 }
 
 /*** Plots ***/
@@ -307,11 +376,14 @@ static void init(void)
     ready = 1;
 }
 
-static mp_obj_t simulate(char const *netlist, mp_obj_t progress_obj)
+/* options: progress, sync, watch */
+static mp_obj_t simulate(char const *netlist, mp_arg_val_t const *options)
 {
     init();
     run_number++;
-    progress_fun = progress_obj;
+    progress_fun = options[0].u_obj;
+    sync_fun = options[1].u_obj;
+    set_sync(options[2].u_obj);
     last_percent = -2;
     last_what = NULL;
     if(sp_simulate(netlist))
@@ -335,23 +407,26 @@ static mp_obj_t simulate(char const *netlist, mp_obj_t progress_obj)
     return list;
 }
 
-/* The arguments of run() and load(): (str, progress=None) */
+/* The arguments of run() and load(): (str, progress=None, sync=None,
+   watch=None) */
 static void parse_args(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args,
     mp_arg_val_t *values)
 {
-    mp_arg_t const allowed[2] = {
+    mp_arg_t const allowed[4] = {
         { MP_QSTR_text, MP_ARG_REQUIRED | MP_ARG_OBJ, { 0 } },
         { MP_QSTR_progress, MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { MP_QSTR_sync, MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { MP_QSTR_watch, MP_ARG_OBJ, { .u_obj = mp_const_none } },
     };
-    mp_arg_parse_all(n_args, args, kw_args, 2, allowed, values);
+    mp_arg_parse_all(n_args, args, kw_args, 4, allowed, values);
 }
 
-/* run(netlist, progress=None) -> list of plots */
+/* run(netlist, progress=None, sync=None, watch=None) -> list of plots */
 static mp_obj_t run(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    mp_arg_val_t values[2];
+    mp_arg_val_t values[4];
     parse_args(n_args, args, kw_args, values);
-    return simulate(mp_obj_str_get_str(values[0].u_obj), values[1].u_obj);
+    return simulate(mp_obj_str_get_str(values[0].u_obj), values + 1);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(run_obj, 1, run);
 
@@ -360,10 +435,10 @@ static void *python_malloc(size_t size)
     return m_malloc(size);
 }
 
-/* load(file, progress=None) -> list of plots */
+/* load(file, progress=None, sync=None, watch=None) -> list of plots */
 static mp_obj_t load(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    mp_arg_val_t values[2];
+    mp_arg_val_t values[4];
     int error;
     parse_args(n_args, args, kw_args, values);
     char *text = read_file(mp_obj_str_get_str(values[0].u_obj), python_malloc,
@@ -372,7 +447,7 @@ static mp_obj_t load(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
         mp_raise_OSError(2); /* ENOENT */
     if(!text)
         raise_MemoryError();
-    return simulate(text, values[1].u_obj);
+    return simulate(text, values + 1);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(load_obj, 1, load);
 
